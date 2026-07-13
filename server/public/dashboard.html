@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Analytics — Design Token Studio</title>
+<style>
+  :root{
+    --surface-1:      #fcfcfb;
+    --page:           #f9f9f7;
+    --text-primary:   #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted:     #898781;
+    --gridline:       #e1e0d9;
+    --baseline:       #c3c2b7;
+    --border:         rgba(11,11,11,0.10);
+    --good:           #006300;
+    --critical:       #d03b3b;
+
+    --series-1: #2a78d6; /* blue   - tab: system */
+    --series-2: #1baf7a; /* aqua   - tab: preview */
+    --series-3: #eda100; /* yellow - tab: tokens */
+
+    --seq-300: #6da7ec;
+    --seq-400: #3987e5;
+    --seq-450: #2a78d6;
+    --seq-500: #256abf;
+    --seq-600: #184f95;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --surface-1:      #1a1a19;
+      --page:           #0d0d0d;
+      --text-primary:   #ffffff;
+      --text-secondary: #c3c2b7;
+      --text-muted:     #898781;
+      --gridline:       #2c2c2a;
+      --baseline:       #383835;
+      --border:         rgba(255,255,255,0.10);
+      --good:           #0ca30c;
+      --critical:       #e66767;
+
+      --series-1: #3987e5;
+      --series-2: #199e70;
+      --series-3: #c98500;
+
+      --seq-300: #9ec5f4;
+      --seq-400: #86b6ef;
+      --seq-450: #6da7ec;
+      --seq-500: #5598e7;
+      --seq-600: #3987e5;
+    }
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--page); color:var(--text-primary);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-variant-numeric: proportional-nums;
+  }
+  header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:16px 24px; border-bottom:1px solid var(--border);
+    position:sticky; top:0; background:var(--page); z-index:5;
+  }
+  header h1{font-size:16px; margin:0;}
+  header form{margin:0;}
+  header button{
+    background:transparent; border:1px solid var(--border); color:var(--text-secondary);
+    padding:6px 12px; border-radius:8px; font-size:13px; cursor:pointer;
+  }
+  header button:hover{color:var(--text-primary); border-color:var(--text-secondary);}
+  main{max-width:1080px; margin:0 auto; padding:24px; display:flex; flex-direction:column; gap:24px;}
+
+  .tiles{display:grid; grid-template-columns:repeat(auto-fit, minmax(160px,1fr)); gap:12px;}
+  .tile{
+    background:var(--surface-1); border:1px solid var(--border); border-radius:12px;
+    padding:16px;
+  }
+  .tile .label{font-size:12px; color:var(--text-muted);}
+  .tile .value{font-size:28px; font-weight:600; margin-top:4px;}
+  .tile .delta{font-size:12px; margin-top:6px; display:flex; align-items:center; gap:4px;}
+  .tile .delta.up{color:var(--good);}
+  .tile .delta.down{color:var(--critical);}
+  .tile .delta.flat{color:var(--text-muted);}
+
+  .panel{
+    background:var(--surface-1); border:1px solid var(--border); border-radius:12px;
+    padding:20px;
+  }
+  .panel h2{font-size:14px; margin:0 0 2px; font-weight:600;}
+  .panel .panel-sub{font-size:12px; color:var(--text-muted); margin:0 0 16px;}
+
+  .bar{fill:var(--seq-450);}
+  .bar:hover{filter:brightness(1.08);}
+  .axis-label{font-size:10px; fill:var(--text-muted); font-family:inherit;}
+  .grid-line{stroke:var(--gridline); stroke-width:1;}
+  .baseline{stroke:var(--baseline); stroke-width:1;}
+  .value-label{font-size:10px; fill:var(--text-secondary); font-family:inherit;}
+
+  table{width:100%; border-collapse:collapse; font-size:13px;}
+  th{text-align:left; color:var(--text-muted); font-weight:500; font-size:11px; text-transform:uppercase; letter-spacing:0.03em; padding:0 8px 8px; border-bottom:1px solid var(--border);}
+  td{padding:8px; border-bottom:1px solid var(--gridline);}
+  tr:last-child td{border-bottom:none;}
+  td.num{text-align:right; font-variant-numeric:tabular-nums; color:var(--text-secondary);}
+
+  .legend{display:flex; gap:16px; margin-bottom:12px; flex-wrap:wrap;}
+  .legend-item{display:flex; align-items:center; gap:6px; font-size:12px; color:var(--text-secondary);}
+  .legend-swatch{width:10px; height:10px; border-radius:3px; display:inline-block;}
+
+  .insights{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px;}
+  .insights li{
+    font-size:13px; line-height:1.5; color:var(--text-primary);
+    padding-left:20px; position:relative;
+  }
+  .insights li::before{
+    content:"→"; position:absolute; left:0; color:var(--seq-450); font-weight:600;
+  }
+
+  .grid-2{display:grid; grid-template-columns:1fr 1fr; gap:24px;}
+  @media (max-width: 760px){ .grid-2{grid-template-columns:1fr;} }
+
+  .empty{color:var(--text-muted); font-size:13px; text-align:center; padding:24px 0;}
+</style>
+</head>
+<body>
+<header>
+  <h1>Design Token Studio — Analytics</h1>
+  <form method="POST" action="/admin/logout"><button type="submit">Log out</button></form>
+</header>
+<main id="app">
+  <div class="empty">Loading…</div>
+</main>
+
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+
+function el(tag, attrs, children) {
+  const e = document.createElement(tag);
+  if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (children) children.forEach(c => e.appendChild(c));
+  return e;
+}
+function svgEl(tag, attrs) {
+  const e = document.createElementNS(NS, tag);
+  if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]);
+  return e;
+}
+function fmt(n) { return new Intl.NumberFormat('en-US').format(n); }
+
+function deltaBadge(pct) {
+  if (pct === null || pct === undefined) {
+    return el('div', { class: 'delta flat' }, [document.createTextNode('no prior data')]);
+  }
+  const dir = pct > 0.5 ? 'up' : pct < -0.5 ? 'down' : 'flat';
+  const arrow = dir === 'up' ? '▲' : dir === 'down' ? '▼' : '—';
+  const span = el('div', { class: `delta ${dir}` });
+  span.textContent = `${arrow} ${Math.abs(pct).toFixed(1)}% vs previous period`;
+  return span;
+}
+
+function statTile(label, value, deltaPct) {
+  const tile = el('div', { class: 'tile' });
+  tile.appendChild(el('div', { class: 'label' }, [document.createTextNode(label)]));
+  const v = el('div', { class: 'value' });
+  v.textContent = fmt(value);
+  tile.appendChild(v);
+  if (deltaPct !== undefined) tile.appendChild(deltaBadge(deltaPct));
+  return tile;
+}
+
+// Simple vertical bar chart. data: [{label, value}], color: string or fn(d,i)=>color
+function barChart(data, { width = 1000, height = 220, color = 'var(--seq-450)', valueSuffix = '', showEvery = 1 } = {}) {
+  const svg = svgEl('svg', { viewBox: `0 0 ${width} ${height}`, width: '100%', height, preserveAspectRatio: 'xMidYMid meet' });
+  const padLeft = 36, padBottom = 24, padTop = 10, padRight = 8;
+  const plotW = width - padLeft - padRight;
+  const plotH = height - padTop - padBottom;
+  const max = Math.max(1, ...data.map(d => d.value));
+  const gridSteps = 4;
+  for (let i = 0; i <= gridSteps; i++) {
+    const y = padTop + (plotH * i) / gridSteps;
+    svg.appendChild(svgEl('line', { x1: padLeft, x2: width - padRight, y1: y, y2: y, class: 'grid-line' }));
+    const val = Math.round(max - (max * i) / gridSteps);
+    const t = svgEl('text', { x: padLeft - 6, y: y + 3, class: 'axis-label', 'text-anchor': 'end' });
+    t.textContent = fmt(val);
+    svg.appendChild(t);
+  }
+  svg.appendChild(svgEl('line', { x1: padLeft, x2: width - padRight, y1: padTop + plotH, y2: padTop + plotH, class: 'baseline' }));
+
+  const n = data.length;
+  const gap = n > 40 ? 1 : 4;
+  const barW = Math.max(1, (plotW - gap * (n - 1)) / n);
+
+  data.forEach((d, i) => {
+    const barH = max > 0 ? (d.value / max) * plotH : 0;
+    const x = padLeft + i * (barW + gap);
+    const y = padTop + plotH - barH;
+    const rect = svgEl('rect', {
+      x, y, width: barW, height: Math.max(barH, d.value > 0 ? 1 : 0),
+      rx: Math.min(4, barW / 2), fill: typeof color === 'function' ? color(d, i) : color,
+      class: 'bar',
+    });
+    const title = svgEl('title', {});
+    title.textContent = `${d.label}: ${fmt(d.value)}${valueSuffix}`;
+    rect.appendChild(title);
+    svg.appendChild(rect);
+
+    if (i % showEvery === 0 || i === n - 1) {
+      const t = svgEl('text', {
+        x: x + barW / 2, y: height - 6, class: 'axis-label', 'text-anchor': 'middle',
+      });
+      t.textContent = d.label;
+      svg.appendChild(t);
+    }
+  });
+  return svg;
+}
+
+// Horizontal funnel/ranked bar chart. data: [{label, value, pct, color}]
+function hBarChart(data, { width = 1000, barHeight = 28, gap = 12, color, showPct = false } = {}) {
+  const height = data.length * (barHeight + gap) - gap + 10;
+  const svg = svgEl('svg', { viewBox: `0 0 ${width} ${height}`, width: '100%', height, preserveAspectRatio: 'xMidYMid meet' });
+  const labelW = 140, padRight = 60;
+  const plotW = width - labelW - padRight;
+  const max = Math.max(1, ...data.map(d => d.value));
+
+  data.forEach((d, i) => {
+    const y = i * (barHeight + gap);
+    const w = (d.value / max) * plotW;
+    const t = svgEl('text', { x: labelW - 10, y: y + barHeight / 2 + 4, class: 'axis-label', 'text-anchor': 'end' });
+    t.textContent = d.label;
+    svg.appendChild(t);
+
+    svg.appendChild(svgEl('rect', { x: labelW, y, width: plotW, height: barHeight, rx: 4, fill: 'var(--gridline)' }));
+    const rect = svgEl('rect', {
+      x: labelW, y, width: Math.max(2, w), height: barHeight, rx: 4,
+      fill: typeof color === 'function' ? color(d, i) : (d.color || color || 'var(--seq-450)'),
+    });
+    const title = svgEl('title', {});
+    title.textContent = `${d.label}: ${fmt(d.value)}${showPct ? ' (' + d.pct.toFixed(1) + '%)' : ''}`;
+    rect.appendChild(title);
+    svg.appendChild(rect);
+
+    const vt = svgEl('text', { x: labelW + w + 8, y: y + barHeight / 2 + 4, class: 'value-label' });
+    vt.textContent = showPct ? `${d.pct.toFixed(1)}%` : fmt(d.value);
+    svg.appendChild(vt);
+  });
+  return svg;
+}
+
+function panel(titleText, subText, contentEl) {
+  const p = el('div', { class: 'panel' });
+  p.appendChild(el('h2', {}, [document.createTextNode(titleText)]));
+  if (subText) p.appendChild(el('p', { class: 'panel-sub' }, [document.createTextNode(subText)]));
+  p.appendChild(contentEl);
+  return p;
+}
+
+async function load() {
+  const app = document.getElementById('app');
+  let data;
+  try {
+    const res = await fetch('/api/stats', { credentials: 'same-origin' });
+    if (res.status === 401) { location.href = '/admin/login'; return; }
+    data = await res.json();
+  } catch (e) {
+    app.innerHTML = '';
+    app.appendChild(el('div', { class: 'empty' }, [document.createTextNode('Failed to load analytics.')]));
+    return;
+  }
+
+  app.innerHTML = '';
+
+  // Stat tiles
+  const tiles = el('div', { class: 'tiles' });
+  tiles.appendChild(statTile('Visitors today', data.periods.daily.current, data.periods.daily.pctChange));
+  tiles.appendChild(statTile('Visitors this month', data.periods.monthly.current, data.periods.monthly.pctChange));
+  tiles.appendChild(statTile('Visitors this year', data.periods.yearly.current, data.periods.yearly.pctChange));
+  tiles.appendChild(statTile('All-time visitors', data.totals.visitors));
+  tiles.appendChild(statTile('All-time sessions', data.totals.sessions));
+  tiles.appendChild(statTile('All-time pageviews', data.totals.pageviews));
+  app.appendChild(tiles);
+
+  // Insights
+  const insightsList = el('ul', { class: 'insights' });
+  data.insights.forEach(text => {
+    insightsList.appendChild(el('li', {}, [document.createTextNode(text)]));
+  });
+  app.appendChild(panel('Intelligent report', 'Rule-based observations from recent traffic patterns.', insightsList));
+
+  // Daily chart
+  const dailyData = data.series.daily.map(d => ({ label: d.date.slice(5), value: d.visitors }));
+  app.appendChild(panel('Daily visitors', 'Last 30 days · unique visitors per day', barChart(dailyData, { showEvery: 3 })));
+
+  const grid2 = el('div', { class: 'grid-2' });
+  const monthlyData = data.series.monthly.map(d => ({ label: d.label.split(' ')[0], value: d.visitors }));
+  grid2.appendChild(panel('Monthly visitors', 'Last 12 months', barChart(monthlyData, { height: 200 })));
+  const yearlyData = data.series.yearly.map(d => ({ label: String(d.year), value: d.visitors }));
+  grid2.appendChild(panel('Yearly visitors', 'Last 5 years', barChart(yearlyData, { height: 200 })));
+  app.appendChild(grid2);
+
+  const grid3 = el('div', { class: 'grid-2' });
+
+  // Scroll funnel (ordinal ramp, darker = deeper into the page)
+  const ordinal = ['var(--seq-300)', 'var(--seq-400)', 'var(--seq-500)', 'var(--seq-600)'];
+  const funnelData = data.scrollFunnel.map((f, i) => ({
+    label: `${f.milestone}% scrolled`, value: f.sessions, pct: f.pctOfSessions, color: ordinal[i] || 'var(--seq-450)',
+  }));
+  if (funnelData.length) {
+    grid3.appendChild(panel('Scroll depth funnel', '% of sessions reaching each point on the page', hBarChart(funnelData, { width: 480, showPct: true })));
+  }
+
+  // Tab engagement (categorical, fixed identity colors)
+  const tabColors = { system: 'var(--series-1)', preview: 'var(--series-2)', tokens: 'var(--series-3)' };
+  const tabData = data.tabEngagement.map(t => ({
+    label: t.tab, value: t.sessions, pct: t.pctOfSessions, color: tabColors[t.tab] || 'var(--seq-450)',
+  }));
+  if (tabData.length) {
+    grid3.appendChild(panel('Tab engagement', '% of sessions that opened each tab', hBarChart(tabData, { width: 480, showPct: true })));
+  }
+  if (grid3.children.length) app.appendChild(grid3);
+
+  // Top clicked elements (table)
+  const table = el('table');
+  const thead = el('thead');
+  const headRow = el('tr');
+  headRow.appendChild(el('th', {}, [document.createTextNode('Element')]));
+  headRow.appendChild(el('th', { class: 'num' }, [document.createTextNode('Clicks')]));
+  thead.appendChild(headRow);
+  table.appendChild(thead);
+  const tbody = el('tbody');
+  if (data.topClicks.length === 0) {
+    const tr = el('tr');
+    const td = el('td', { colspan: '2' });
+    td.textContent = 'No click data yet.';
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+  } else {
+    data.topClicks.forEach(c => {
+      const tr = el('tr');
+      tr.appendChild(el('td', {}, [document.createTextNode(c.label)]));
+      const td = el('td', { class: 'num' });
+      td.textContent = fmt(c.clicks);
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+    });
+  }
+  table.appendChild(tbody);
+  app.appendChild(panel('Most-clicked elements', 'Last 30 days', table));
+}
+
+load();
+</script>
+</body>
+</html>

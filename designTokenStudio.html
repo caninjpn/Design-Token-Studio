@@ -1615,5 +1615,96 @@ function downloadFile(filename, content, mime){
 applyGlobal();
 syncThemeBtns();
 </script>
+<script>
+// Visitor analytics: button clicks + scroll depth, sent to the self-hosted
+// /api/track endpoint (see server/). No-ops silently if no backend is present
+// (e.g. when this file is opened directly via file://).
+(function(){
+  'use strict';
+  if (location.protocol === 'file:') return;
+
+  function uuid(){
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c){
+      var r = Math.random()*16|0, v = c==='x' ? r : (r&0x3|0x8);
+      return v.toString(16);
+    });
+  }
+  function getOrCreate(storage, key){
+    try{
+      var v = storage.getItem(key);
+      if(!v){ v = uuid(); storage.setItem(key, v); }
+      return v;
+    }catch(e){ return uuid(); }
+  }
+
+  var visitorId = getOrCreate(window.localStorage, 'dts_visitor_id');
+  var sessionId = getOrCreate(window.sessionStorage, 'dts_session_id');
+
+  function send(type, label, value){
+    var payload = JSON.stringify({ visitorId: visitorId, sessionId: sessionId, type: type, label: label, value: value });
+    try{
+      if (navigator.sendBeacon){
+        navigator.sendBeacon('/api/track', new Blob([payload], { type: 'application/json' }));
+        return;
+      }
+    }catch(e){}
+    try{
+      fetch('/api/track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true }).catch(function(){});
+    }catch(e){}
+  }
+
+  send('pageview', location.pathname, null);
+
+  document.addEventListener('click', function(e){
+    var target = e.target.closest('button, a, [role="button"], input[type="submit"]');
+    if (!target) return;
+    var label;
+    if (target.dataset && target.dataset.tab){
+      label = 'tab:' + target.dataset.tab;
+    } else if (target.id){
+      label = '#' + target.id;
+    } else {
+      var text = (target.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+      label = target.tagName.toLowerCase() + (text ? ':' + text : '');
+    }
+    send('click', label, null);
+  }, true);
+
+  var maxScrollPct = 0;
+  var sentMilestones = {};
+  function currentScrollPct(){
+    var doc = document.documentElement;
+    var scrollable = doc.scrollHeight - doc.clientHeight;
+    if (scrollable <= 0) return 100;
+    return Math.min(100, Math.round((window.scrollY / scrollable) * 100));
+  }
+  function checkScroll(){
+    var pct = currentScrollPct();
+    if (pct > maxScrollPct) maxScrollPct = pct;
+    [25, 50, 75, 100].forEach(function(m){
+      if (maxScrollPct >= m && !sentMilestones[m]){
+        sentMilestones[m] = true;
+        send('scroll', null, m);
+      }
+    });
+  }
+  var ticking = false;
+  window.addEventListener('scroll', function(){
+    if (!ticking){
+      ticking = true;
+      requestAnimationFrame(function(){ checkScroll(); ticking = false; });
+    }
+  }, { passive: true });
+  checkScroll();
+
+  document.addEventListener('visibilitychange', function(){
+    if (document.visibilityState === 'hidden' && maxScrollPct > 0 && !sentMilestones[maxScrollPct]){
+      sentMilestones[maxScrollPct] = true;
+      send('scroll', null, maxScrollPct);
+    }
+  });
+})();
+</script>
 </body>
 </html>
